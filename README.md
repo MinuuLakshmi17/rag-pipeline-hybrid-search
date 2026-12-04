@@ -2,7 +2,9 @@
 
 > Dense vector search plus BM25, merged with reciprocal rank fusion, reranked, and answered with citations. It runs with no key and no external service, and hosted providers plug in through one environment variable each.
 
-**Live demo:** [Open the live demo](https://rag-pipeline-hybrid-search.onrender.com)
+> **Try it live:** [Open the live demo](https://rag-pipeline-hybrid-search.onrender.com)
+>
+> Ingest a document and ask it a question right in your browser. No setup, no key, no install.
 
 **Stack:** Python 3.12 · FastAPI · SQLite · Prometheus · Docker
 
