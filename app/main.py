@@ -1,6 +1,7 @@
 """FastAPI application for rag-pipeline-hybrid-search."""
 
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, Response
@@ -161,89 +162,7 @@ def evaluate(payload: EvaluateIn | None = None) -> dict:
     return run_evaluation(top_k=top_k)
 
 
-DEMO_HTML = """<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Hybrid Search RAG Demo</title>
-<style>
-body { font-family: Georgia, serif; max-width: 760px; margin: 2em auto; padding: 0 1em; color: #222; }
-h1 { font-size: 1.6em; }
-textarea, input { width: 100%; box-sizing: border-box; padding: 0.5em; margin: 0.3em 0; font-size: 1em; }
-button { padding: 0.6em 1.2em; font-size: 1em; cursor: pointer; }
-.chunk { border: 1px solid #ccc; padding: 0.6em; margin: 0.5em 0; background: #fafafa; }
-.scores { font-size: 0.85em; color: #555; }
-#answer { white-space: pre-wrap; background: #f0f4f8; padding: 0.8em; margin-top: 0.5em; }
-</style>
-</head>
-<body>
-<h1>Hybrid Search RAG Demo</h1>
-<p>Paste a document to ingest it, then ask a question. Retrieval combines dense embeddings with BM25 through reciprocal rank fusion, then reranks the candidates before the answer is generated with citations.</p>
-
-<h2>1. Ingest a document</h2>
-<input id="title" placeholder="Document title" value="Sample note">
-<textarea id="content" rows="5" placeholder="Document text">Vector databases store embeddings and answer nearest neighbour queries quickly using an approximate nearest neighbour index such as HNSW.</textarea>
-<button onclick="ingest()">Ingest document</button>
-<p id="ingestStatus"></p>
-
-<h2>2. Ask a question</h2>
-<input id="question" placeholder="Your question" value="What does a vector database do?">
-<button onclick="ask()">Ask</button>
-<div id="answer"></div>
-<div id="chunks"></div>
-
-<h2>3. Seeded corpus</h2>
-<button onclick="seed()">Load sample corpus</button>
-<p id="seedStatus"></p>
-
-<script>
-async function ingest() {
-  const res = await fetch('/documents', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      title: document.getElementById('title').value,
-      content: document.getElementById('content').value
-    })
-  });
-  const data = await res.json();
-  document.getElementById('ingestStatus').textContent =
-    res.ok ? 'Ingested document ' + data.id + ' with ' + data.chunks.length + ' chunk(s).'
-           : 'Error: ' + JSON.stringify(data);
-}
-async function ask() {
-  const res = await fetch('/query', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({question: document.getElementById('question').value, top_k: 5})
-  });
-  const data = await res.json();
-  document.getElementById('answer').textContent = data.answer || JSON.stringify(data);
-  const box = document.getElementById('chunks');
-  box.innerHTML = '';
-  (data.chunks || []).forEach(function (c) {
-    const div = document.createElement('div');
-    div.className = 'chunk';
-    div.innerHTML = '<strong>' + c.id + '</strong><p>' + c.text + '</p>'
-      + '<p class="scores">dense ' + (c.dense_score ?? 0).toFixed(3)
-      + ' | bm25 ' + (c.bm25_score ?? 0).toFixed(3)
-      + ' | fusion ' + (c.fusion_score ?? 0).toFixed(4)
-      + ' | rerank ' + (c.rerank_score ?? 0).toFixed(3) + '</p>';
-    box.appendChild(div);
-  });
-}
-async function seed() {
-  const res = await fetch('/seed', {method: 'POST'});
-  const data = await res.json();
-  document.getElementById('seedStatus').textContent =
-    'Seeded ' + data.ingested + ' new document(s).';
-}
-</script>
-</body>
-</html>
-"""
-
-
 @app.get("/", response_class=HTMLResponse)
 def demo_page() -> str:
-    return DEMO_HTML
+    page = Path(__file__).resolve().parent / "static" / "index.html"
+    return page.read_text(encoding="utf-8")

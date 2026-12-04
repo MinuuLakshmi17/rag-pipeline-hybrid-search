@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid Search RAG Demo</title>
+<style>
+  :root { --bg:#f4f6f9; --card:#ffffff; --ink:#16202e; --muted:#5b6b7f; --line:#dfe5ec; --accent:#2563eb; --good:#15803d; --soft:#eef4ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { background:#0e1b2e; color:#fff; padding:34px 20px 28px; }
+  .wrap { max-width:920px; margin:0 auto; padding:0 20px; }
+  header h1 { margin:0 0 8px; font-size:30px; letter-spacing:-0.02em; }
+  header p { margin:0; color:#b9c6d8; font-size:16px; line-height:1.55; max-width:720px; }
+  .badges { margin-top:16px; display:flex; flex-wrap:wrap; gap:8px; }
+  .badge { font-size:12.5px; font-weight:600; padding:5px 10px; border-radius:999px; background:rgba(255,255,255,.12); color:#dbe7f5; border:1px solid rgba(255,255,255,.18); }
+  .statusline { margin-top:14px; font-size:13.5px; color:#9fb2c8; }
+  .statusline b { color:#7dd3a8; font-weight:600; }
+  main { max-width:920px; margin:0 auto; padding:24px 20px 48px; }
+  .flow { display:grid; grid-template-columns: repeat(4, 1fr); gap:10px; margin:0 0 22px; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .step .n { font-size:12px; font-weight:700; color:var(--accent); letter-spacing:.04em; }
+  .step h3 { margin:6px 0 4px; font-size:14.5px; }
+  .step p { margin:0; font-size:13px; color:var(--muted); line-height:1.5; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; margin-bottom:20px; box-shadow:0 1px 2px rgba(16,32,46,.05); }
+  .card h2 { margin:0 0 4px; font-size:19px; }
+  .card h2 .num { display:inline-block; width:26px; height:26px; line-height:26px; text-align:center; border-radius:50%; background:var(--accent); color:#fff; font-size:14px; margin-right:8px; }
+  .card .hint { color:var(--muted); font-size:14px; margin:0 0 16px; line-height:1.5; }
+  label { display:block; font-size:13px; font-weight:600; margin:12px 0 5px; }
+  input, textarea { width:100%; border:1px solid var(--line); border-radius:9px; padding:11px 12px; font-size:15px; font-family:inherit; background:#fff; }
+  input:focus, textarea:focus { outline:2px solid var(--accent); outline-offset:1px; border-color:var(--accent); }
+  textarea { min-height:96px; resize:vertical; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:16px; flex-wrap:wrap; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:9px; padding:11px 18px; font-size:15px; font-weight:650; cursor:pointer; }
+  button:hover { background:#1d4fd7; }
+  button:disabled { opacity:.55; cursor:default; }
+  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:600; }
+  button.ghost:hover { background:#f2f5f9; }
+  .ok { color:var(--good); font-size:14px; }
+  .err { color:#b91c1c; font-size:14px; }
+  #answerCard { display:none; margin-top:18px; }
+  #answerCard.show { display:block; }
+  .answer { background:var(--soft); border-left:4px solid var(--accent); border-radius:10px; padding:16px 18px; font-size:15.5px; line-height:1.65; }
+  .cite { display:inline-block; font-size:12px; font-weight:700; background:#dbeafe; color:#1e40af; border-radius:6px; padding:2px 7px; margin:0 2px; white-space:nowrap; }
+  .chunk { border:1px solid var(--line); border-radius:12px; padding:16px; margin-top:14px; }
+  .chunk .head { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .chunk .id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; font-weight:700; background:#eef2f7; border-radius:6px; padding:3px 8px; }
+  .chunk .topic { font-size:12.5px; color:var(--muted); }
+  .chunk p.text { margin:0 0 12px; font-size:14.5px; line-height:1.6; }
+  .scores { display:grid; grid-template-columns:1fr 1fr; gap:8px 18px; }
+  .score { font-size:12.5px; }
+  .score .lab { display:flex; justify-content:space-between; color:var(--muted); margin-bottom:3px; }
+  .score .lab b { color:var(--ink); font-weight:650; }
+  .bar { height:6px; border-radius:999px; background:#e6ebf1; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); border-radius:999px; }
+  .meta { font-size:13px; color:var(--muted); margin-top:12px; }
+  footer { border-top:1px solid var(--line); padding:18px 0 0; color:var(--muted); font-size:13.5px; line-height:1.6; }
+  footer a { color:var(--accent); text-decoration:none; }
+  footer a:hover { text-decoration:underline; }
+  @media (max-width: 640px) { .flow { grid-template-columns:1fr 1fr; } .scores { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Hybrid Search RAG Demo</h1>
+    <p>Dense vector search plus BM25, merged with reciprocal rank fusion, reranked, and answered with citations you can inspect.</p>
+    <div class="badges">
+      <span class="badge">Dense vectors</span>
+      <span class="badge">BM25</span>
+      <span class="badge">Reciprocal rank fusion</span>
+      <span class="badge">Reranking</span>
+      <span class="badge">Cited answers</span>
+    </div>
+    <div class="statusline" id="healthLine">Checking service health…</div>
+  </div>
+</header>
+<main>
+  <div class="flow">
+    <div class="step"><div class="n">STEP 1</div><h3>Ingest</h3><p>Documents are chunked, embedded, and stored.</p></div>
+    <div class="step"><div class="n">STEP 2</div><h3>Retrieve</h3><p>Dense search and BM25 run over the same chunks.</p></div>
+    <div class="step"><div class="n">STEP 3</div><h3>Fuse and rerank</h3><p>Rankings merge, then the best candidates are reranked.</p></div>
+    <div class="step"><div class="n">STEP 4</div><h3>Answer</h3><p>The answer quotes its sources with citations.</p></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">1</span>Ingest a document</h2>
+    <p class="hint">Paste text and it joins the corpus immediately. Chunking defaults to 800 characters with 100 characters of overlap.</p>
+    <label for="title">Document title</label>
+    <input id="title" value="Sample note">
+    <label for="content">Document text</label>
+    <textarea id="content">Vector databases store embeddings and answer nearest neighbour queries quickly using an approximate nearest neighbour index such as HNSW.</textarea>
+    <div class="row">
+      <button id="ingestBtn" onclick="ingest()">Ingest document</button>
+      <span id="ingestStatus"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>Ask a question</h2>
+    <p class="hint">The answer is built only from the retrieved passages, and every claim carries a citation to its chunk.</p>
+    <label for="question">Your question</label>
+    <input id="question" value="What does a vector database do?">
+    <div class="row">
+      <button id="askBtn" onclick="ask()">Ask</button>
+      <span id="askStatus"></span>
+    </div>
+    <div id="answerCard">
+      <div class="answer" id="answer"></div>
+      <div class="meta" id="answerMeta"></div>
+      <div id="chunks"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span>Seeded corpus</h2>
+    <p class="hint">Load eight short documents about retrieval, embeddings, BM25, hybrid search, and evaluation, then ask about any of them. <span id="docCount"></span></p>
+    <div class="row">
+      <button class="ghost" id="seedBtn" onclick="seed()">Load sample corpus</button>
+      <span id="seedStatus"></span>
+    </div>
+  </div>
+
+  <footer>
+    Built with FastAPI, SQLite, and Prometheus. Explore the API at <a href="/docs">/docs</a>, check the backends at <a href="/health">/health</a>, or watch the metrics at <a href="/metrics">/metrics</a>.
+  </footer>
+</main>
+<script>
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function setMsg(id, text, ok) { var el = document.getElementById(id); el.textContent = text; el.className = ok ? 'ok' : (text ? 'err' : ''); }
+async function refreshHealth() {
+  try {
+    var res = await fetch('/health');
+    var h = await res.json();
+    document.getElementById('healthLine').innerHTML = 'Service status: <b>' + esc(h.status) + '</b> &nbsp;·&nbsp; embeddings ' + esc(h.embedding_provider) + ' &nbsp;·&nbsp; vectors ' + esc(h.vector_backend) + ' &nbsp;·&nbsp; model ' + esc(h.llm_provider) + ' &nbsp;·&nbsp; reranker ' + esc(h.reranker);
+  } catch (e) {
+    document.getElementById('healthLine').textContent = 'Service status: unreachable. It may be waking up, try again in a few seconds.';
+  }
+  try {
+    var docs = await (await fetch('/documents')).json();
+    document.getElementById('docCount').textContent = docs.length + ' document(s) in the corpus right now.';
+  } catch (e) {}
+}
+async function ingest() {
+  var btn = document.getElementById('ingestBtn'); btn.disabled = true; setMsg('ingestStatus', 'Ingesting…', true);
+  try {
+    const res = await fetch('/documents', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ title: document.getElementById('title').value, content: document.getElementById('content').value }) });
+    const data = await res.json();
+    if (res.ok) { setMsg('ingestStatus', 'Ingested with ' + data.chunks.length + ' chunk(s).', true); refreshHealth(); }
+    else setMsg('ingestStatus', 'Error: ' + JSON.stringify(data), false);
+  } catch (e) { setMsg('ingestStatus', 'Could not reach the server.', false); }
+  btn.disabled = false;
+}
+async function ask() {
+  var btn = document.getElementById('askBtn'); btn.disabled = true; setMsg('askStatus', 'Searching…', true);
+  try {
+    const res = await fetch('/query', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({question: document.getElementById('question').value, top_k: 5}) });
+    const data = await res.json();
+    if (!res.ok) { setMsg('askStatus', 'Error: ' + JSON.stringify(data), false); btn.disabled = false; return; }
+    var html = esc(data.answer || '').replace(/\[([0-9a-f]+-[0-9]+)\]/g, '<span class="cite">$1</span>');
+    document.getElementById('answer').innerHTML = html;
+    document.getElementById('answerMeta').textContent = 'Retrieval latency: ' + (data.latency_ms != null ? data.latency_ms.toFixed(1) + ' ms' : 'n/a') + ' · ' + (data.chunks || []).length + ' chunk(s) retrieved';
+    document.getElementById('answerCard').classList.add('show');
+    var box = document.getElementById('chunks'); box.innerHTML = '';
+    var chunks = data.chunks || [];
+    var max = { dense: 0, bm25: 0, fusion: 0, rerank: 0 };
+    chunks.forEach(function (c) { max.dense = Math.max(max.dense, c.dense_score || 0); max.bm25 = Math.max(max.bm25, c.bm25_score || 0); max.fusion = Math.max(max.fusion, c.fusion_score || 0); max.rerank = Math.max(max.rerank, c.rerank_score || 0); });
+    chunks.forEach(function (c) {
+      var div = document.createElement('div'); div.className = 'chunk';
+      var head = document.createElement('div'); head.className = 'head';
+      var id = document.createElement('span'); id.className = 'id'; id.textContent = c.id; head.appendChild(id);
+      var topic = document.createElement('span'); topic.className = 'topic'; topic.textContent = (c.metadata && c.metadata.topic) ? c.metadata.topic : ''; head.appendChild(topic);
+      div.appendChild(head);
+      var p = document.createElement('p'); p.className = 'text'; p.textContent = c.text; div.appendChild(p);
+      var scores = document.createElement('div'); scores.className = 'scores';
+      [['Dense', c.dense_score, max.dense], ['BM25', c.bm25_score, max.bm25], ['Fusion', c.fusion_score, max.fusion], ['Rerank', c.rerank_score, max.rerank]].forEach(function (s) {
+        var wrap = document.createElement('div'); wrap.className = 'score';
+        var lab = document.createElement('div'); lab.className = 'lab';
+        var name = document.createElement('span'); name.textContent = s[0]; lab.appendChild(name);
+        var val = document.createElement('b'); val.textContent = (s[1] || 0).toFixed(3); lab.appendChild(val);
+        wrap.appendChild(lab);
+        var bar = document.createElement('div'); bar.className = 'bar';
+        var fill = document.createElement('i'); fill.style.width = (s[2] > 0 ? Math.max(4, (s[1] || 0) / s[2] * 100) : 0) + '%'; bar.appendChild(fill);
+        wrap.appendChild(bar);
+        scores.appendChild(wrap);
+      });
+      div.appendChild(scores);
+      box.appendChild(div);
+    });
+    setMsg('askStatus', '', true);
+  } catch (e) { setMsg('askStatus', 'Could not reach the server.', false); }
+  btn.disabled = false;
+}
+async function seed() {
+  var btn = document.getElementById('seedBtn'); btn.disabled = true; setMsg('seedStatus', 'Loading…', true);
+  try {
+    const res = await fetch('/seed', {method: 'POST'});
+    const data = await res.json();
+    setMsg('seedStatus', 'Seeded ' + data.ingested + ' new document(s).', true);
+    refreshHealth();
+  } catch (e) { setMsg('seedStatus', 'Could not reach the server.', false); }
+  btn.disabled = false;
+}
+refreshHealth();
+</script>
+</body>
+</html>
